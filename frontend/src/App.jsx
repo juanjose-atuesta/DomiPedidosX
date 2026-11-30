@@ -10,6 +10,7 @@ import Capacidad from "./pages/admin/Capacidad"
 import ReporteVentasSedeZona from "./pages/admin/ReporteVentasSedeZona"
 import OcupacionCocina from "./pages/admin/OcupacionCocina"
 import PedidosVentasDia from "./pages/admin/PedidosVentasDia"
+import ReporteVentasProductoCategoria from "./pages/admin/ReporteVentasProductoCategoria"
 import Categorias from "./pages/operador/Categorias"
 import Productos from "./pages/operador/Productos"
 import FormularioProducto from "./pages/operador/FormularioProducto"
@@ -144,6 +145,14 @@ export default function App() {
         element={
           <RutaProtegida roles={ADMIN}>
             <ReporteVentasSedeZona />
+          </RutaProtegida>
+        }
+      />
+       <Route
+        path="/admin/reportes/ventas-producto-categoria"
+        element={
+          <RutaProtegida roles={ADMIN}>
+            <ReporteVentasProductoCategoria />
           </RutaProtegida>
         }
       />

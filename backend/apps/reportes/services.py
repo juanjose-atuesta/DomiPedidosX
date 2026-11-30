@@ -6,7 +6,7 @@ from django.utils import timezone
 
 from apps.cobertura.models import ZonaCobertura
 from apps.pedidos.capacidad import verificar_capacidad_sede
-from apps.pedidos.models import EstadoPedido, Pedido
+from apps.pedidos.models import DetallePedido, EstadoPedido, Pedido
 from apps.sedes.models import Sede
 
 CERO = Decimal("0.00")
@@ -74,6 +74,68 @@ def ventas_por_sede_y_zona(negocio, desde, hasta):
         "sedes": sedes,
     }
 
+def ventas_por_producto_y_categoria(negocio, desde, hasta):
+    """Cantidad vendida y valor vendido de cada producto, agrupado por categoría (HU-10.4).
+
+    Excluye los pedidos cancelados. El valor es el de las líneas del pedido
+    (producto con sus opciones), sin domicilio ni descuentos. Dentro de cada
+    categoría los productos van del más al menos vendido.
+    """
+    inicio, fin = _limites_del_periodo(desde, hasta)
+    filas = (
+        DetallePedido.objects.filter(
+            pedido__sede__negocio=negocio,
+            pedido__creado_en__gte=inicio,
+            pedido__creado_en__lt=fin,
+        )
+        .exclude(pedido__estado=EstadoPedido.CANCELADO)
+        .values(
+            "producto_id",
+            "producto__nombre",
+            "producto__categoria_id",
+            "producto__categoria__nombre",
+        )
+        .annotate(cantidad_vendida=Sum("cantidad"), valor_vendido=Sum("subtotal"))
+        .order_by("-cantidad_vendida", "producto__nombre")
+    )
+
+    categorias = {}
+    for fila in filas:
+        clave = fila["producto__categoria_id"]
+        categoria = categorias.setdefault(
+            clave,
+            {
+                "categoria_id": str(clave) if clave else None,
+                "categoria_nombre": fila["producto__categoria__nombre"] or "Sin categoría",
+                "cantidad_vendida": 0,
+                "valor_vendido": CERO,
+                "productos": [],
+            },
+        )
+        categoria["productos"].append(
+            {
+                "producto_id": str(fila["producto_id"]),
+                "producto_nombre": fila["producto__nombre"],
+                "cantidad_vendida": fila["cantidad_vendida"],
+                "valor_vendido": fila["valor_vendido"],
+            }
+        )
+        categoria["cantidad_vendida"] += fila["cantidad_vendida"]
+        categoria["valor_vendido"] += fila["valor_vendido"]
+
+    # "Sin categoría" siempre al final; el resto por nombre.
+    lista = sorted(
+        categorias.values(),
+        key=lambda c: (c["categoria_id"] is None, c["categoria_nombre"]),
+    )
+
+    return {
+        "desde": desde,
+        "hasta": hasta,
+        "total_cantidad": sum(c["cantidad_vendida"] for c in lista),
+        "total_vendido": sum((c["valor_vendido"] for c in lista), CERO),
+        "categorias": lista,
+    }
 
 def ocupacion_cocina_sedes(negocio, momento=None):
     """Ocupación de la cocina de cada sede activa del negocio en este momento (HU-10.3).

@@ -10,6 +10,7 @@ const ENLACES = [
   { texto: "Capacidad", ruta: "/admin/capacidad", roles: ["admin"] },
   { texto: "Pedidos y ventas del día", ruta: "/admin/pedidos-ventas-dia", roles: ["admin"] },
   { texto: "Ventas por sede y zona", ruta: "/admin/reportes/ventas-sede-zona", roles: ["admin"] },
+  { texto: "Ventas por producto y categoría", ruta: "/admin/reportes/ventas-producto-categoria", roles: ["admin"] },
   { texto: "Ocupación de cocinas", ruta: "/admin/ocupacion", roles: ["admin"] },
   { texto: "Pedidos", ruta: "/operador/pedidos", roles: ["operador", "admin"] },
   { texto: "Tablero de cocina", ruta: "/cocina", roles: ["cocina", "operador", "admin"] },
