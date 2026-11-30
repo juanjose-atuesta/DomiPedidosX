@@ -1,6 +1,6 @@
 """Reporte de ventas por sede y zona (HU-10.5)."""
 
-from datetime import datetime
+from datetime import datetime, time
 from decimal import Decimal
 
 from django.urls import reverse
@@ -8,7 +8,7 @@ from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from apps.cobertura.models import TipoCobertura, ZonaCobertura
+from apps.cobertura.models import CapacidadFranja, TipoCobertura, ZonaCobertura
 from apps.negocios.models import Negocio
 from apps.pedidos.models import EstadoPedido, MetodoPago, Pedido
 from apps.sedes.models import Sede
@@ -146,3 +146,113 @@ class ReporteVentasSedeZonaTests(APITestCase):
         self.assertEqual(r.status_code, status.HTTP_403_FORBIDDEN)
         sin_sesion = self.client.get(reverse(URL), {"desde": "2026-11-01", "hasta": "2026-11-30"})
         self.assertEqual(sin_sesion.status_code, status.HTTP_401_UNAUTHORIZED)
+
+class OcupacionCocinaTests(APITestCase):
+    """Ocupación de la cocina de cada sede (HU-10.3)."""
+
+    def setUp(self):
+        self.negocio = Negocio.objects.create(nombre="Negocio A")
+        self.admin = User.objects.create_user(
+            email="admin@example.com", password=CLAVE, nombre="Prueba", apellido="Admin",
+            telefono="3000000000", rol=Rol.ADMIN, negocio=self.negocio,
+        )
+        self.centro = Sede.objects.create(negocio=self.negocio, nombre="Centro", direccion="Calle 1")
+        self.norte = Sede.objects.create(negocio=self.negocio, nombre="Norte", direccion="Calle 2")
+
+    def _pedido(self, sede, estado):
+        return Pedido.objects.create(
+            cliente_nombre="Ana", cliente_telefono="3000000000", sede=sede, estado=estado,
+            metodo_pago=MetodoPago.EFECTIVO, subtotal=Decimal("1000"), total=Decimal("1000"),
+            direccion_entrega="Calle 1 # 2-3", entrega_lat=Decimal("3.45"),
+            entrega_lng=Decimal("-76.53"),
+        )
+
+    def _ocupacion(self, usuario=None):
+        token = LoginSerializer.get_token(usuario or self.admin).access_token
+        return self.client.get(reverse("reporte_ocupacion_cocina"), HTTP_AUTHORIZATION=f"Bearer {token}")
+
+    def _sede(self, respuesta, nombre):
+        return next(s for s in respuesta.data["sedes"] if s["sede_nombre"] == nombre)
+
+    def test_porcentaje_es_pedidos_en_curso_sobre_el_tope(self):
+        self.centro.tope_general_pedidos = 4
+        self.centro.save()
+        self._pedido(self.centro, EstadoPedido.RECIBIDO)
+        self._pedido(self.centro, EstadoPedido.EN_PREPARACION)
+        self._pedido(self.centro, EstadoPedido.EN_PREPARACION)
+
+        r = self._ocupacion()
+
+        self.assertEqual(r.status_code, status.HTTP_200_OK)
+        centro = self._sede(r, "Centro")
+        self.assertEqual((centro["en_curso"], centro["tope"], centro["porcentaje"]), (3, 4, 75))
+
+    def test_solo_cuentan_los_pedidos_recibidos_o_en_preparacion(self):
+        self.centro.tope_general_pedidos = 4
+        self.centro.save()
+        self._pedido(self.centro, EstadoPedido.RECIBIDO)
+        self._pedido(self.centro, EstadoPedido.LISTO_DESPACHO)
+        self._pedido(self.centro, EstadoPedido.ENTREGADO)
+        self._pedido(self.centro, EstadoPedido.CANCELADO)
+
+        centro = self._sede(self._ocupacion(), "Centro")
+
+        self.assertEqual((centro["en_curso"], centro["porcentaje"]), (1, 25))
+
+    def test_usa_el_tope_de_la_franja_actual(self):
+        ahora = timezone.localtime()
+        CapacidadFranja.objects.create(
+            sede=self.centro, dia_semana=ahora.isoweekday(), hora_inicio=time(0, 0),
+            hora_fin=time(23, 59), max_pedidos_simultaneos=2,
+        )
+        self.centro.tope_general_pedidos = 10
+        self.centro.save()
+        self._pedido(self.centro, EstadoPedido.RECIBIDO)
+
+        centro = self._sede(self._ocupacion(), "Centro")
+
+        self.assertEqual((centro["tope"], centro["porcentaje"]), (2, 50))
+
+    def test_sede_sin_tope_no_tiene_porcentaje(self):
+        self._pedido(self.norte, EstadoPedido.RECIBIDO)
+
+        norte = self._sede(self._ocupacion(), "Norte")
+
+        self.assertIsNone(norte["tope"])
+        self.assertIsNone(norte["porcentaje"])
+        self.assertFalse(norte["en_alerta"])
+        self.assertEqual(norte["en_curso"], 1)
+
+    def test_marca_alerta_al_llegar_al_porcentaje_del_negocio(self):
+        self.negocio.porcentaje_alerta_capacidad = 50
+        self.negocio.save()
+        self.centro.tope_general_pedidos = 4
+        self.centro.save()
+        self._pedido(self.centro, EstadoPedido.RECIBIDO)
+        self._pedido(self.centro, EstadoPedido.RECIBIDO)
+
+        r = self._ocupacion()
+
+        self.assertTrue(self._sede(r, "Centro")["en_alerta"])
+        self.assertEqual(r.data["porcentaje_alerta"], 50)
+
+    def test_una_fila_por_sede_activa_del_negocio(self):
+        Sede.objects.create(negocio=self.negocio, nombre="Cerrada", direccion="Calle 3", activa=False)
+        otro = Negocio.objects.create(nombre="Negocio B")
+        Sede.objects.create(negocio=otro, nombre="Sede B", direccion="Calle 9")
+
+        r = self._ocupacion()
+
+        self.assertEqual([s["sede_nombre"] for s in r.data["sedes"]], ["Centro", "Norte"])
+
+    def test_solo_el_admin_puede_verla(self):
+        operador = User.objects.create_user(
+            email="op@example.com", password=CLAVE, nombre="Prueba", apellido="Op",
+            telefono="3000000000", rol=Rol.OPERADOR, negocio=self.negocio,
+        )
+
+        self.assertEqual(self._ocupacion(operador).status_code, status.HTTP_403_FORBIDDEN)
+        self.assertEqual(
+            self.client.get(reverse("reporte_ocupacion_cocina")).status_code,
+            status.HTTP_401_UNAUTHORIZED,
+        )
