@@ -11,3 +11,9 @@ export async function obtenerOcupacionCocina() {
   const { data } = await api.get("/reportes/ocupacion-cocina/")
   return data
 }
+
+// Ventas de cada producto agrupadas por categoría en un período (HU-10.4).
+export async function obtenerVentasProductoCategoria(desde, hasta) {
+  const { data } = await api.get("/reportes/ventas-producto-categoria/", { params: { desde, hasta } })
+  return data
+}
