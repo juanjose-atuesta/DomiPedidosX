@@ -6,7 +6,9 @@ import FormularioSede from "./pages/admin/FormularioSede"
 import ZonasSede from "./pages/admin/ZonasSede"
 import Feriados from "./pages/admin/Feriados"
 import Correos from "./pages/admin/Correos"
+import Capacidad from "./pages/admin/Capacidad"
 import ReporteVentasSedeZona from "./pages/admin/ReporteVentasSedeZona"
+import OcupacionCocina from "./pages/admin/OcupacionCocina"
 import Categorias from "./pages/operador/Categorias"
 import Productos from "./pages/operador/Productos"
 import FormularioProducto from "./pages/operador/FormularioProducto"
@@ -60,7 +62,6 @@ export default function App() {
       <Route path="/registro" element={<Registro />} />
       <Route path="/registro-restaurante" element={<RegistroRestaurante />} />
       <Route path="/registro-administrador" element={<RegistroAdministrador />} />
-      <Route path="/cliente/pedidos" element={<Pedidos />} />
       {/* <Route path="/cliente/seguimiento/:id" element={<Seguimiento />} /> */}
 
 
@@ -142,6 +143,14 @@ export default function App() {
         element={
           <RutaProtegida roles={ADMIN}>
             <ReporteVentasSedeZona />
+          </RutaProtegida>
+        }
+      />
+            <Route
+        path="/admin/ocupacion"
+        element={
+          <RutaProtegida roles={ADMIN}>
+            <OcupacionCocina />
           </RutaProtegida>
         }
       />

@@ -4,7 +4,7 @@ from rest_framework.views import APIView
 from apps.core.permissions import EsAdmin, exigir_negocio
 
 from .serializers import PeriodoSerializer
-from .services import ventas_por_sede_y_zona
+from .services import ocupacion_cocina_sedes, ventas_por_sede_y_zona
 
 
 class VentasSedeZonaView(APIView):
@@ -18,3 +18,12 @@ class VentasSedeZonaView(APIView):
         periodo.is_valid(raise_exception=True)
         reporte = ventas_por_sede_y_zona(negocio, **periodo.validated_data)
         return Response(reporte)
+
+class OcupacionCocinaView(APIView):
+    """El admin ve la ocupación de la cocina de cada sede activa de su negocio (HU-10.3)."""
+
+    permission_classes = [EsAdmin]
+
+    def get(self, request):
+        negocio = exigir_negocio(request.user)
+        return Response(ocupacion_cocina_sedes(negocio))

@@ -9,6 +9,7 @@ const ENLACES = [
   { texto: "Correos", ruta: "/admin/correos", roles: ["admin"] },
   { texto: "Capacidad", ruta: "/admin/capacidad", roles: ["admin"] },
   { texto: "Ventas por sede y zona", ruta: "/admin/reportes/ventas-sede-zona", roles: ["admin"] },
+  { texto: "Ocupación de cocinas", ruta: "/admin/ocupacion", roles: ["admin"] },
   { texto: "Pedidos", ruta: "/operador/pedidos", roles: ["operador", "admin"] },
   { texto: "Tablero de cocina", ruta: "/cocina", roles: ["cocina", "operador", "admin"] },
   { texto: "Categorías", ruta: "/operador/categorias", roles: ["operador", "admin"] },
