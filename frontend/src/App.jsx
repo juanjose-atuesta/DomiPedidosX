@@ -9,6 +9,7 @@ import Correos from "./pages/admin/Correos"
 import Capacidad from "./pages/admin/Capacidad"
 import ReporteVentasSedeZona from "./pages/admin/ReporteVentasSedeZona"
 import OcupacionCocina from "./pages/admin/OcupacionCocina"
+import PedidosVentasDia from "./pages/admin/PedidosVentasDia"
 import Categorias from "./pages/operador/Categorias"
 import Productos from "./pages/operador/Productos"
 import FormularioProducto from "./pages/operador/FormularioProducto"
@@ -151,6 +152,14 @@ export default function App() {
         element={
           <RutaProtegida roles={ADMIN}>
             <OcupacionCocina />
+          </RutaProtegida>
+        }
+      />
+       <Route
+        path="/admin/pedidos-ventas-dia"
+        element={
+          <RutaProtegida roles={ADMIN}>
+            <PedidosVentasDia />
           </RutaProtegida>
         }
       />
