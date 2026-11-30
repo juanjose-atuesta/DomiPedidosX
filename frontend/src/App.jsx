@@ -62,7 +62,6 @@ export default function App() {
       <Route path="/registro" element={<Registro />} />
       <Route path="/registro-restaurante" element={<RegistroRestaurante />} />
       <Route path="/registro-administrador" element={<RegistroAdministrador />} />
-      <Route path="/cliente/pedidos" element={<Pedidos />} />
       {/* <Route path="/cliente/seguimiento/:id" element={<Seguimiento />} /> */}
 
 
