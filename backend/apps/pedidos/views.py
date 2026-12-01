@@ -11,6 +11,7 @@ from apps.core.permissions import (
     EsOperador,
     EsRepartidor,
     exigir_gestion_sede,
+    exigir_negocio,
     exigir_operacion_sede,
 )
 from apps.usuarios.models import Rol
@@ -21,15 +22,19 @@ from .serializers import (
     CancelarPedidoSerializer,
     RechazarPedidoSerializer,
     PedidoCreateSerializer,
+    PedidoDetalleSerializer,
     PedidoFiltroSerializer,
     PedidoSerializer,
     UbicacionRepartidorSerializer,  
 )
 from .services import (
+    RELACIONES_PEDIDO,
     cambiar_estado_pedido,
     cancelar_pedido,
     cotizar_pedido,
     crear_pedido,
+    filtrar_pedidos,
+    opciones_busqueda_pedidos,
     pedidos_visibles_para,
     rechazar_pedido,
     registrar_ubicacion_repartidor,
@@ -38,6 +43,54 @@ from .services import (
 PERMISO_CREAR = EsCliente | EsOperador | EsAdmin
 PERMISO_OPERACION = EsCocina | EsOperador | EsRepartidor | EsAdmin
 PERMISO_CONSULTA = EsCliente | PERMISO_OPERACION
+
+
+def _validar_filtros_del_negocio(usuario, datos):
+    """La zona y el repartidor filtrados deben ser del negocio del usuario."""
+    from apps.cobertura.models import ZonaCobertura
+    from apps.usuarios.models import User
+
+    errores = {}
+    if "zona" in datos and not ZonaCobertura.objects.filter(
+        pk=datos["zona"], sede__negocio_id=usuario.negocio_id
+    ).exists():
+        errores["zona"] = "La zona no pertenece a tu negocio."
+    if "repartidor" in datos and not User.objects.filter(
+        pk=datos["repartidor"], negocio_id=usuario.negocio_id
+    ).exists():
+        errores["repartidor"] = "El repartidor no pertenece a tu negocio."
+    if errores:
+        raise serializers.ValidationError(errores)
+
+
+class PedidoFiltrosView(APIView):
+    """Opciones para la búsqueda de pedidos: sedes, zonas y repartidores del negocio."""
+
+    permission_classes = [PERMISO_OPERACION]
+
+    def get(self, request):
+        exigir_negocio(request.user)
+        return Response(opciones_busqueda_pedidos(request.user))
+
+
+class PedidoDetalleView(APIView):
+    """Pedido con productos, dirección, historial de estados y motivo de cancelación."""
+
+    permission_classes = [PERMISO_CONSULTA]
+
+    def get(self, request, pk):
+        pedido = (
+            pedidos_visibles_para(request.user)
+            .select_related(*RELACIONES_PEDIDO)
+            .prefetch_related("detalles__opciones", "historial__cambiado_por")
+            .filter(pk=pk)
+            .first()
+        )
+        if pedido is None:
+            return Response(
+                {"detail": "Pedido no encontrado."}, status=status.HTTP_404_NOT_FOUND
+            )
+        return Response(PedidoDetalleSerializer(pedido).data)
 
 
 class PedidoListCreateView(APIView):
@@ -51,20 +104,17 @@ class PedidoListCreateView(APIView):
         filtros.is_valid(raise_exception=True)
         datos = filtros.validated_data
 
-        pedidos = (
-            pedidos_visibles_para(request.user)
-            .select_related("sede__negocio", "zona", "promocion", "repartidor")
-            .prefetch_related("detalles__opciones")
-        )
-        if "sede" in datos:
-            if request.user.rol != Rol.CLIENTE:
+        if request.user.rol != Rol.CLIENTE:
+            if "sede" in datos:
                 exigir_operacion_sede(request.user, datos["sede"])
-            pedidos = pedidos.filter(sede_id=datos["sede"])
-        if "estado" in datos:
-            pedidos = pedidos.filter(estado__in=datos["estado"])
-        if "fecha" in datos:
-            pedidos = pedidos.filter(creado_en__date=datos["fecha"])
+            _validar_filtros_del_negocio(request.user, datos)
 
+        pedidos = filtrar_pedidos(
+            pedidos_visibles_para(request.user)
+            .select_related(*RELACIONES_PEDIDO)
+            .prefetch_related("detalles__opciones"),
+            datos,
+        )
         return Response(PedidoSerializer(pedidos, many=True).data)
 
     def post(self, request):

@@ -8,6 +8,7 @@ import Feriados from "./pages/admin/Feriados"
 import Correos from "./pages/admin/Correos"
 import Capacidad from "./pages/admin/Capacidad"
 import ReporteVentasSedeZona from "./pages/admin/ReporteVentasSedeZona"
+import BusquedaPedidos from "./pages/admin/BusquedaPedidos"
 import OcupacionCocina from "./pages/admin/OcupacionCocina"
 import PedidosVentasDia from "./pages/admin/PedidosVentasDia"
 import ReporteVentasProductoCategoria from "./pages/admin/ReporteVentasProductoCategoria"
@@ -157,6 +158,14 @@ export default function App() {
         }
       />
             <Route
+        path="/admin/pedidos"
+        element={
+          <RutaProtegida roles={ADMIN}>
+            <BusquedaPedidos />
+          </RutaProtegida>
+        }
+      />
+      <Route
         path="/admin/ocupacion"
         element={
           <RutaProtegida roles={ADMIN}>

@@ -9,6 +9,7 @@ from .models import (
     DetallePedido,
     DetallePedidoOpcion,
     EstadoPedido,
+    HistorialEstado,
     MetodoPago,
     Pedido,
     TipoPedido,
@@ -127,16 +128,51 @@ class PedidoCreateSerializer(serializers.Serializer):
 
 
 class PedidoFiltroSerializer(serializers.Serializer):
+    """Filtros combinables del listado de pedidos.
+
+    Un parámetro vacío (?zona=) se ignora, así el panel puede enviar todos los
+    filtros aunque el usuario solo haya llenado algunos.
+    """
+
     sede = serializers.UUIDField(required=False)
     # Uno o varios estados separados por coma: ?estado=recibido,en_preparacion
+    # (no distingue mayúsculas: RECIBIDO también vale).
     estado = serializers.CharField(required=False)
     fecha = serializers.DateField(required=False)
+    fecha_desde = serializers.DateField(required=False)
+    fecha_hasta = serializers.DateField(required=False)
+    repartidor = serializers.UUIDField(required=False)
+    zona = serializers.UUIDField(required=False)
+    # Número de pedido: "1042" o "#1042".
+    q = serializers.CharField(required=False, max_length=20)
+
+    def to_internal_value(self, data):
+        data = {
+            clave: valor
+            for clave, valor in data.items()
+            if not (isinstance(valor, str) and not valor.strip())
+        }
+        return super().to_internal_value(data)
 
     def validate_estado(self, value):
-        estados = [estado.strip() for estado in value.split(",") if estado.strip()]
+        estados = [estado.strip().lower() for estado in value.split(",") if estado.strip()]
         if not estados or any(e not in EstadoPedido.values for e in estados):
             raise serializers.ValidationError("El estado no es valido.")
         return estados
+
+    def validate_q(self, value):
+        numero = value.strip().lstrip("#").strip()
+        if not numero.isdigit():
+            raise serializers.ValidationError("Escribe el número del pedido (solo dígitos).")
+        return int(numero)
+
+    def validate(self, attrs):
+        desde, hasta = attrs.get("fecha_desde"), attrs.get("fecha_hasta")
+        if desde and hasta and desde > hasta:
+            raise serializers.ValidationError(
+                {"fecha_hasta": "La fecha final no puede ser anterior a la inicial."}
+            )
+        return attrs
 
 
 class CancelarPedidoSerializer(serializers.Serializer):
@@ -190,6 +226,7 @@ class DetallePedidoSalidaSerializer(serializers.ModelSerializer):
 
 class PedidoSerializer(serializers.ModelSerializer):
     sede_id = serializers.UUIDField(read_only=True)
+    zona_id = serializers.UUIDField(read_only=True, allow_null=True)
     sede_nombre = serializers.CharField(source="sede.nombre", read_only=True)
     negocio_nombre = serializers.CharField(source="sede.negocio.nombre", read_only=True)
     cliente_id = serializers.UUIDField(read_only=True, allow_null=True)
@@ -254,6 +291,7 @@ class PedidoSerializer(serializers.ModelSerializer):
             "estados_siguientes",
             "puede_cancelar",
             "motivo_cancelacion",
+            "zona_id",
             "zona_nombre",
             "promocion_nombre",
             "repartidor_id",
@@ -282,3 +320,25 @@ class PedidoSerializer(serializers.ModelSerializer):
 class UbicacionRepartidorSerializer(serializers.Serializer):
     latitud = serializers.FloatField(min_value=-90, max_value=90)
     longitud = serializers.FloatField(min_value=-180, max_value=180)
+
+class HistorialEstadoSalidaSerializer(serializers.ModelSerializer):
+    estado_nombre = serializers.CharField(source="get_estado_display", read_only=True)
+    cambiado_por_nombre = serializers.SerializerMethodField()
+
+    def get_cambiado_por_nombre(self, historial):
+        return historial.cambiado_por.nombre_completo if historial.cambiado_por_id else None
+
+    class Meta:
+        model = HistorialEstado
+        fields = ("estado", "estado_nombre", "fecha_hora", "cambiado_por_nombre", "comentario")
+        read_only_fields = fields
+
+
+class PedidoDetalleSerializer(PedidoSerializer):
+    """Pedido con su historial de estados, para resolver casos puntuales."""
+
+    historial = HistorialEstadoSalidaSerializer(many=True, read_only=True)
+
+    class Meta(PedidoSerializer.Meta):
+        fields = PedidoSerializer.Meta.fields + ("historial",)
+        read_only_fields = fields
