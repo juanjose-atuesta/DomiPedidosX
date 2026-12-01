@@ -254,6 +254,83 @@ def pedidos_visibles_para(usuario):
     return pedidos
 
 
+# Relaciones que el listado y el detalle muestran con nombre legible.
+RELACIONES_PEDIDO = (
+    "sede__negocio",
+    "zona",
+    "promocion",
+    "repartidor__perfil_repartidor",
+)
+
+
+def filtrar_pedidos(pedidos, filtros):
+    """Aplica los filtros combinables ya validados (PedidoFiltroSerializer).
+
+    Las fechas se comparan con el día local del pedido. El aislamiento por
+    negocio o sede lo da el queryset de entrada (`pedidos_visibles_para`).
+    """
+    if "q" in filtros:
+        pedidos = pedidos.filter(pk=filtros["q"])
+    if "sede" in filtros:
+        pedidos = pedidos.filter(sede_id=filtros["sede"])
+    if "estado" in filtros:
+        pedidos = pedidos.filter(estado__in=filtros["estado"])
+    if "fecha" in filtros:
+        pedidos = pedidos.filter(creado_en__date=filtros["fecha"])
+    if "fecha_desde" in filtros:
+        pedidos = pedidos.filter(creado_en__date__gte=filtros["fecha_desde"])
+    if "fecha_hasta" in filtros:
+        pedidos = pedidos.filter(creado_en__date__lte=filtros["fecha_hasta"])
+    if "repartidor" in filtros:
+        pedidos = pedidos.filter(repartidor_id=filtros["repartidor"])
+    if "zona" in filtros:
+        pedidos = pedidos.filter(zona_id=filtros["zona"])
+    return pedidos
+
+
+def opciones_busqueda_pedidos(usuario):
+    """Sedes, zonas y repartidores con los que el personal puede filtrar.
+
+    Solo del negocio del usuario (el admin, todas sus sedes; el resto, las
+    asignadas). Incluye zonas y repartidores inactivos: pueden tener pedidos
+    históricos que haya que revisar.
+    """
+    from apps.cobertura.models import ZonaCobertura
+    from apps.usuarios.models import User
+
+    if usuario.rol == Rol.ADMIN:
+        sedes = Sede.objects.filter(negocio_id=usuario.negocio_id)
+    else:
+        sedes = Sede.objects.filter(
+            negocio_id=usuario.negocio_id,
+            pk__in=SedeUsuario.objects.filter(usuario=usuario).values("sede"),
+        )
+    sedes = sedes.order_by("nombre")
+    zonas = ZonaCobertura.objects.filter(sede__in=sedes).order_by("nombre")
+    repartidores = (
+        User.objects.filter(negocio_id=usuario.negocio_id)
+        .filter(
+            Q(rol=Rol.REPARTIDOR, sedes_asignadas__sede__in=sedes)
+            | Q(entregas__sede__in=sedes)
+        )
+        .distinct()
+        .order_by("nombre", "apellido")
+    )
+    return {
+        "sedes": [
+            {"id": str(s.pk), "nombre": s.nombre, "activa": s.activa} for s in sedes
+        ],
+        "zonas": [
+            {"id": str(z.pk), "nombre": z.nombre, "sede_id": str(z.sede_id), "activa": z.activa}
+            for z in zonas
+        ],
+        "repartidores": [
+            {"id": str(r.pk), "nombre": r.nombre_completo, "activo": r.is_active}
+            for r in repartidores
+        ],
+    }
+
+
 def cambiar_estado_pedido(pedido_id, *, estado, usuario, comentario=""):
     """Avanza el estado de un pedido y lo registra en el historial."""
     with transaction.atomic():
