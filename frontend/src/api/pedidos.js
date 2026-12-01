@@ -42,3 +42,9 @@ export async function rechazarPedido(id, motivo) {
 export async function enviarUbicacionPedido(id, latitud, longitud) {
   await api.post(`/pedidos/${id}/ubicacion/`, { latitud, longitud })
 }
+
+// Sedes, zonas (con su sede_id) y repartidores del negocio para la búsqueda.
+export async function obtenerOpcionesBusqueda() {
+  const { data } = await api.get("/pedidos/filtros/")
+  return data
+}

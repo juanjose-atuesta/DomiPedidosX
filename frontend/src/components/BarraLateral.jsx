@@ -8,6 +8,7 @@ const ENLACES = [
   { texto: "Feriados", ruta: "/admin/feriados", roles: ["admin"] },
   { texto: "Correos", ruta: "/admin/correos", roles: ["admin"] },
   { texto: "Capacidad", ruta: "/admin/capacidad", roles: ["admin"] },
+  { texto: "Buscar pedidos", ruta: "/admin/pedidos", roles: ["admin"] },
   { texto: "Pedidos y ventas del día", ruta: "/admin/pedidos-ventas-dia", roles: ["admin"] },
   { texto: "Ventas por sede y zona", ruta: "/admin/reportes/ventas-sede-zona", roles: ["admin"] },
   { texto: "Ventas por producto y categoría", ruta: "/admin/reportes/ventas-producto-categoria", roles: ["admin"] },
