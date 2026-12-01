@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { useParams, useNavigate } from "react-router-dom"
+import { useParams } from "react-router-dom"
 import ClienteLayout from "../../layouts/ClienteLayout"
 import MapaDireccion from "../../components/MapaDireccion"
 import EtiquetaEstado from "../../components/EtiquetaEstado"
@@ -18,7 +18,7 @@ export default function Seguimiento() {
         const datos = await obtenerPedido(id) 
         setPedido(datos)
         setError("")
-      } catch (err) {
+      } catch {
         setError("No se pudo cargar el pedido")
       }
     }

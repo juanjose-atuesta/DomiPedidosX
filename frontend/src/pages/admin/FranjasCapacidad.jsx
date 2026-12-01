@@ -68,7 +68,8 @@ export default function FranjasCapacidad() {
   const sedeId = id ?? (sedeElegida || sedesPropias[0]?.id)
 
   const [datos, setDatos] = useState(null)
-  const [cargando, setCargando] = useState(false)
+  // Se marca al montar y al cambiar de sede; la carga lo apaga al terminar.
+  const [cargando, setCargando] = useState(Boolean(sedeId))
   const [error, setError] = useState("")
   const [exito, setExito] = useState("")
   const [formulario, setFormulario] = useState(null) // { id, dia, hora, tope }
@@ -77,7 +78,6 @@ export default function FranjasCapacidad() {
 
   const cargar = useCallback(async () => {
     if (!sedeId) return
-    setCargando(true)
     try {
       setDatos(await listarFranjas(sedeId))
       setError("")
@@ -88,11 +88,35 @@ export default function FranjasCapacidad() {
     }
   }, [sedeId])
 
-  useEffect(() => {
+  // Al cambiar de sede se descarta el formulario abierto y el mensaje de éxito.
+  const [sedeMostrada, setSedeMostrada] = useState(sedeId)
+  if (sedeMostrada !== sedeId) {
+    setSedeMostrada(sedeId)
+    setCargando(Boolean(sedeId))
     setFormulario(null)
     setExito("")
-    cargar()
-  }, [cargar])
+  }
+
+  // Carga inicial y al cambiar de sede; descarta la respuesta de una sede anterior.
+  useEffect(() => {
+    if (!sedeId) return
+    let vigente = true
+    listarFranjas(sedeId)
+      .then((respuesta) => {
+        if (!vigente) return
+        setDatos(respuesta)
+        setError("")
+      })
+      .catch((err) => {
+        if (vigente) setError(mensajeDeError(err, "No se pudieron cargar las franjas."))
+      })
+      .finally(() => {
+        if (vigente) setCargando(false)
+      })
+    return () => {
+      vigente = false
+    }
+  }, [sedeId])
 
   const topeGeneral = datos?.tope_general ?? null
 
