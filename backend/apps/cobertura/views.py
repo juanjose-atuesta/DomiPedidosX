@@ -153,7 +153,7 @@ class CapacidadSedeView(APIView):
     su propia sede; el admin puede hacerlo en cualquier sede de su negocio.
     """
 
-    permission_classes = [EsOperador]
+    permission_classes = [EsOperador | EsAdmin]
 
     def _sede(self, request, sede_id):
         sede = _sede_del_negocio(request, sede_id)

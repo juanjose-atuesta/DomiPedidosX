@@ -49,7 +49,9 @@ function CarritoDeUsuario({ clave, children }) {
       lineasDestino,
     )
 
-    const { [sedeOrigen]: _, [sedeDestino]: __, ...resto } = actuales
+    const resto = { ...actuales }
+    delete resto[sedeOrigen]
+    delete resto[sedeDestino]
 
     return {
       ...resto,
