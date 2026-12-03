@@ -88,6 +88,7 @@ export default function ZonasSede() {
   const [zonas, setZonas] = useState([])
   const [cargando, setCargando] = useState(true)
   const [formulario, setFormulario] = useState(null)
+  const [enfoque, setEnfoque] = useState(null)
   const [aDesactivar, setADesactivar] = useState(null)
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState("")
@@ -117,6 +118,11 @@ export default function ZonasSede() {
   const activas = zonas.filter((z) => z.activa && z.id !== formulario?.id).map((z) => aFigura(aFormulario(z)))
 
   const cambiar = (campo) => (e) => setFormulario((f) => ({ ...f, [campo]: e.target.value }))
+  const editar = (zona) => {
+    const datos = aFormulario(zona)
+    setFormulario(datos)
+    setEnfoque(aFigura(datos))
+  }
 
   const clicMapa = (punto) => {
     if (!formulario) return
@@ -194,6 +200,7 @@ export default function ZonasSede() {
               centro={centro}
               zonas={activas}
               edicion={formulario && aFigura(formulario)}
+              enfoque={enfoque}
               onClic={clicMapa}
             />
             {formulario && (
@@ -282,7 +289,7 @@ export default function ZonasSede() {
                     </p>
                   </div>
                   <div className="flex shrink-0 gap-1">
-                    <Boton tipo="texto" pequeno onClick={() => setFormulario(aFormulario(zona))}>
+                      <Boton tipo="texto" pequeno onClick={() => editar(zona)}>
                       Editar
                     </Boton>
                     {zona.activa ? (
