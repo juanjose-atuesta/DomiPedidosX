@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom"
 import AdminLayout from "../../layouts/AdminLayout"
 import Boton from "../../components/Boton"
 import MensajeAlerta from "../../components/MensajeAlerta"
-import { obtenerVentasSedeZona } from "../../api/reportes"
+import { obtenerEntregasCancelacionesDia, obtenerVentasSedeZona } from "../../api/reportes"
 import { usePedidos } from "../../hooks/usePedidos"
 import { mensajeDeError } from "../../utils/errores"
 import { moneda } from "../../utils/formato"
@@ -35,6 +35,8 @@ export default function PedidosVentasDia() {
   const [sede, setSede] = useState("")
   const [ventas, setVentas] = useState(null)
   const [errorVentas, setErrorVentas] = useState("")
+  const [servicio, setServicio] = useState(null)
+  const [errorServicio, setErrorServicio] = useState("")
   const { pedidos, cargando, error } = usePedidos({ fecha: hoy, sede })
 
   useEffect(() => {
@@ -57,6 +59,32 @@ export default function PedidosVentasDia() {
       clearInterval(temporizador)
     }
   }, [hoy])
+
+    // Tiempo promedio de entrega y cancelaciones (HU-10.2); se vuelve a pedir al cambiar de sede.
+  useEffect(() => {
+    let vigente = true
+    const cargar = () =>
+      obtenerEntregasCancelacionesDia(sede)
+        .then((datos) => {
+          if (!vigente) return
+          setServicio(datos)
+          setErrorServicio("")
+        })
+        .catch((err) => {
+          if (vigente) {
+            setErrorServicio(
+              mensajeDeError(err, "No se pudo cargar el tiempo de entrega y las cancelaciones."),
+            )
+          }
+        })
+
+    cargar()
+    const temporizador = setInterval(cargar, INTERVALO_MS)
+    return () => {
+      vigente = false
+      clearInterval(temporizador)
+    }
+  }, [sede])
 
   const sedes = ventas?.sedes ?? []
   const filaSede = sede ? sedes.find((s) => s.sede_id === sede) : null
@@ -88,6 +116,7 @@ export default function PedidosVentasDia() {
       </div>
 
       {errorVentas && <MensajeAlerta tipo="error">{errorVentas}</MensajeAlerta>}
+      {errorServicio && <MensajeAlerta tipo="error">{errorServicio}</MensajeAlerta>}
       {error && <MensajeAlerta tipo="error">{error}</MensajeAlerta>}
 
       <div className="flex flex-wrap gap-4">
@@ -102,6 +131,38 @@ export default function PedidosVentasDia() {
           nota="No incluye pedidos cancelados"
         />
       </div>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="font-titulo text-xl font-semibold text-texto">Calidad del servicio</h2>
+        <div className="flex flex-wrap gap-4">
+          <Dato
+            titulo="Tiempo promedio de entrega"
+            valor={
+              !servicio
+                ? "…"
+                : servicio.tiempo_promedio_entrega_min === null
+                  ? "—"
+                  : `${servicio.tiempo_promedio_entrega_min} min`
+            }
+            nota={
+              servicio
+                ? servicio.entregados === 0
+                  ? "Aún no hay pedidos entregados hoy"
+                  : `Sobre ${servicio.entregados} pedidos entregados hoy`
+                : undefined
+            }
+          />
+          <Dato
+            titulo="Cancelaciones del día"
+            valor={servicio ? servicio.cancelados : "…"}
+            nota={
+              servicio && servicio.porcentaje_cancelacion !== null
+                ? `${servicio.porcentaje_cancelacion}% de los pedidos del día`
+                : undefined
+            }
+          />
+        </div>
+      </section>
 
       <section className="flex flex-col gap-3">
         <h2 className="font-titulo text-xl font-semibold text-texto">Pedidos por estado</h2>

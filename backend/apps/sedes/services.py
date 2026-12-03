@@ -46,6 +46,7 @@ def crear_sede(
     longitud=None,
     horarios=None,
     asignacion_automatica_repartidor=False,
+    tope_general_pedidos=None,
 ):
     """Crea una sede y sus horarios de atención dentro de una transacción."""
     horarios = horarios or []
@@ -60,6 +61,7 @@ def crear_sede(
             latitud=latitud,
             longitud=longitud,
             asignacion_automatica_repartidor=asignacion_automatica_repartidor,
+            tope_general_pedidos=tope_general_pedidos,
         )
         HorarioAtencion.objects.bulk_create(
             [

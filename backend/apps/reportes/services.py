@@ -1,12 +1,12 @@
 from datetime import datetime, time, timedelta
 from decimal import Decimal
 
-from django.db.models import Count, Sum
+from django.db.models import Count, Sum, Min
 from django.utils import timezone
 
 from apps.cobertura.models import ZonaCobertura
 from apps.pedidos.capacidad import verificar_capacidad_sede
-from apps.pedidos.models import DetallePedido, EstadoPedido, Pedido
+from apps.pedidos.models import DetallePedido, EstadoPedido, Pedido, HistorialEstado
 from apps.sedes.models import Sede
 
 CERO = Decimal("0.00")
@@ -163,3 +163,36 @@ def ocupacion_cocina_sedes(negocio, momento=None):
             }
         )
     return {"actualizado_en": momento, "porcentaje_alerta": alerta, "sedes": filas}
+
+def entregas_y_cancelaciones_del_dia(negocio, sede_id=None, dia=None):
+    """Tiempo promedio de entrega y cancelaciones de los pedidos del día (HU-10.2)."""
+    dia = dia or timezone.localdate()
+    inicio, fin = _limites_del_periodo(dia, dia)
+    pedidos = Pedido.objects.filter(
+        sede__negocio=negocio, creado_en__gte=inicio, creado_en__lt=fin
+    )
+    if sede_id:
+        pedidos = pedidos.filter(sede_id=sede_id)
+
+    total = pedidos.count()
+    cancelados = pedidos.filter(estado=EstadoPedido.CANCELADO).count()
+
+    # Un pedido entregado = una fila: cuándo se creó y cuándo se entregó por primera vez.
+    entregas = (
+        HistorialEstado.objects.filter(pedido__in=pedidos, estado=EstadoPedido.ENTREGADO)
+        .values("pedido_id", "pedido__creado_en")
+        .annotate(entregado_en=Min("fecha_hora"))
+    )
+    duraciones = [
+        (e["entregado_en"] - e["pedido__creado_en"]).total_seconds() / 60 for e in entregas
+    ]
+    promedio = round(sum(duraciones) / len(duraciones), 1) if duraciones else None
+
+    return {
+        "fecha": dia,
+        "total_pedidos": total,
+        "entregados": len(duraciones),
+        "tiempo_promedio_entrega_min": promedio,
+        "cancelados": cancelados,
+        "porcentaje_cancelacion": round(cancelados * 100 / total, 1) if total else None,
+    }

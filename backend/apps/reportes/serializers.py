@@ -23,3 +23,8 @@ class PeriodoSerializer(serializers.Serializer):
                 "La fecha de inicio no puede ser posterior a la fecha de fin."
             )
         return datos
+
+class SedeOpcionalSerializer(serializers.Serializer):
+    """Filtro opcional por sede para los reportes del día."""
+
+    sede = serializers.UUIDField(required=False)
