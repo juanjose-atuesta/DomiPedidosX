@@ -27,7 +27,7 @@ export const OPCIONES_ROL = Object.entries(ETIQUETAS_ROL).map(
 
 export const INICIO_POR_ROL = {
   [ROLES.ADMIN]: "/admin/usuarios",
-  [ROLES.OPERADOR]: "/operador/productos",
+  [ROLES.OPERADOR]: "/operador/pedidos",
   [ROLES.COCINA]: "/cocina",
   [ROLES.REPARTIDOR]: "/repartidor",
   [ROLES.CLIENTE]: "/cliente",
