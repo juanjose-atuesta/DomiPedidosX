@@ -313,3 +313,19 @@ class RegistroNegocioSerializer(RegistroClienteSerializer):
             "negocio_nombre",
             "negocio_descripcion",
         )
+
+
+
+class ClienteAdminSerializer(serializers.ModelSerializer):
+    """Cliente tal como lo ve el administrador al buscar (HU-10.8)."""
+
+    estado_cuenta = serializers.SerializerMethodField()
+    total_pedidos = serializers.IntegerField(read_only=True)
+
+    class Meta:
+        model = User
+        fields = ("id", "nombre", "apellido", "email", "telefono", "estado_cuenta", "total_pedidos")
+        read_only_fields = fields
+
+    def get_estado_cuenta(self, obj):
+        return "activa" if obj.is_active else "desactivada"

@@ -143,6 +143,9 @@ class PedidoFiltroSerializer(serializers.Serializer):
     fecha_hasta = serializers.DateField(required=False)
     repartidor = serializers.UUIDField(required=False)
     zona = serializers.UUIDField(required=False)
+
+    # Pedidos de un cliente (HU-10.8: historial desde la búsqueda de clientes).
+    cliente = serializers.UUIDField(required=False)
     # Número de pedido: "1042" o "#1042".
     q = serializers.CharField(required=False, max_length=20)
 

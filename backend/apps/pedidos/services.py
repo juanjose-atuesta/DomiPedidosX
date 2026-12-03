@@ -285,6 +285,8 @@ def filtrar_pedidos(pedidos, filtros):
         pedidos = pedidos.filter(repartidor_id=filtros["repartidor"])
     if "zona" in filtros:
         pedidos = pedidos.filter(zona_id=filtros["zona"])
+    if "cliente" in filtros:
+        pedidos = pedidos.filter(cliente_id=filtros["cliente"])
     return pedidos
 
 

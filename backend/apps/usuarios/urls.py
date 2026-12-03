@@ -18,6 +18,7 @@ from .views import (
     ActivarCuentaView,
     ReenviarActivacionView,
     DesactivarMiCuentaView,
+    ClienteBusquedaAdminView,
 )
 
 urlpatterns = [
@@ -56,4 +57,5 @@ urlpatterns = [
     path("direcciones/", DireccionListCreateView.as_view(), name="direcciones"),
     path("direcciones/<uuid:pk>/", DireccionDetailView.as_view(), name="direccion_detail"),
     path("clientes/", ClienteBusquedaView.as_view(), name="clientes_busqueda"),
+    path("clientes/buscar/", ClienteBusquedaAdminView.as_view(), name="clientes_busqueda_admin"),
 ]

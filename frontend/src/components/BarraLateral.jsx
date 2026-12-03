@@ -21,6 +21,7 @@ const ENLACES = [
   { texto: "Inventario", ruta: "/operador/inventario", roles: ["operador", "admin"] },
   { texto: "Franjas de capacidad", ruta: "/operador/capacidad", roles: ["operador"] },
   { texto: "Desempeño de repartidores", ruta: "/admin/reportes/desempeno-repartidores", roles: ["admin"] },
+  { texto: "Buscar clientes", ruta: "/admin/clientes", roles: ["admin"] },
 ]
 
 const BASE = "flex w-full items-center rounded-lg px-4 py-3 text-base font-semibold"

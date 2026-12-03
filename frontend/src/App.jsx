@@ -44,6 +44,7 @@ import RutaProtegida from "./routes/RutaProtegida"
 import FranjasCapacidad from "./pages/admin/FranjasCapacidad"
 import { ROLES_POR_SECCION } from "./utils/roles"
 import ReporteDesempenoRepartidores from "./pages/admin/ReporteDesempenoRepartidores"
+import BusquedaClientes from "./pages/admin/BusquedaClientes"
 
 
 const ADMIN = ROLES_POR_SECCION["/admin"]
@@ -158,7 +159,7 @@ export default function App() {
           </RutaProtegida>
         }
       />
-      
+
         <Route
         path="/admin/reportes/desempeno-repartidores"
         element={
@@ -172,6 +173,14 @@ export default function App() {
         element={
           <RutaProtegida roles={ADMIN}>
             <BusquedaPedidos />
+          </RutaProtegida>
+        }
+      />
+      <Route
+        path="/admin/clientes"
+        element={
+          <RutaProtegida roles={ADMIN}>
+            <BusquedaClientes />
           </RutaProtegida>
         }
       />
