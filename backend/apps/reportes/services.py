@@ -9,6 +9,9 @@ from apps.pedidos.capacidad import verificar_capacidad_sede
 from apps.pedidos.models import DetallePedido, EstadoPedido, Pedido, HistorialEstado
 from apps.sedes.models import Sede
 
+from django.db.models import Q
+from apps.usuarios.models import Rol, User
+
 CERO = Decimal("0.00")
 
 
@@ -195,4 +198,73 @@ def entregas_y_cancelaciones_del_dia(negocio, sede_id=None, dia=None):
         "tiempo_promedio_entrega_min": promedio,
         "cancelados": cancelados,
         "porcentaje_cancelacion": round(cancelados * 100 / total, 1) if total else None,
+    }
+
+
+
+def desempeno_repartidores(negocio, desde, hasta):
+    """Pedidos entregados y tiempo promedio de entrega de cada repartidor en el período (HU-10.6).
+
+    Solo cuenta pedidos en estado "entregado". El tiempo va en minutos, desde la
+    confirmación del pedido hasta su primera entrega (igual que en la HU-10.2).
+    Lista a los repartidores activos del negocio, incluso sin entregas, y a los
+    desactivados que sí entregaron en el período. Van primero los que más entregaron.
+    """
+    inicio, fin = _limites_del_periodo(desde, hasta)
+    entregas = (
+        Pedido.objects.filter(
+            sede__negocio=negocio,
+            estado=EstadoPedido.ENTREGADO,
+            repartidor__isnull=False,
+            creado_en__gte=inicio,
+            creado_en__lt=fin,
+        )
+        .annotate(
+            entregado_en=Min(
+                "historial__fecha_hora", filter=Q(historial__estado=EstadoPedido.ENTREGADO)
+            )
+        )
+        .values("repartidor_id", "creado_en", "entregado_en")
+    )
+
+    por_repartidor = {}
+    for entrega in entregas:
+        datos = por_repartidor.setdefault(entrega["repartidor_id"], {"entregados": 0, "minutos": []})
+        datos["entregados"] += 1
+        if entrega["entregado_en"]:
+            duracion = entrega["entregado_en"] - entrega["creado_en"]
+            datos["minutos"].append(duracion.total_seconds() / 60)
+
+    repartidores = (
+        User.objects.filter(rol=Rol.REPARTIDOR)
+        .filter(Q(negocio=negocio, is_active=True) | Q(id__in=por_repartidor.keys()))
+        .prefetch_related("sedes_asignadas__sede")
+    )
+
+    def promedio(minutos):
+        return round(sum(minutos) / len(minutos), 1) if minutos else None
+
+    filas = []
+    todos_los_minutos = []
+    for repartidor in repartidores:
+        datos = por_repartidor.get(repartidor.id, {"entregados": 0, "minutos": []})
+        todos_los_minutos += datos["minutos"]
+        filas.append(
+            {
+                "repartidor_id": str(repartidor.id),
+                "repartidor_nombre": repartidor.nombre_completo,
+                "activo": repartidor.is_active,
+                "sedes": sorted(a.sede.nombre for a in repartidor.sedes_asignadas.all()),
+                "pedidos_entregados": datos["entregados"],
+                "tiempo_promedio_entrega_min": promedio(datos["minutos"]),
+            }
+        )
+    filas.sort(key=lambda f: (-f["pedidos_entregados"], f["repartidor_nombre"]))
+
+    return {
+        "desde": desde,
+        "hasta": hasta,
+        "total_entregados": sum(f["pedidos_entregados"] for f in filas),
+        "tiempo_promedio_entrega_min": promedio(todos_los_minutos),
+        "repartidores": filas,
     }

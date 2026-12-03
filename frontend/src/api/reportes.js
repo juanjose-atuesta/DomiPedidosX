@@ -26,3 +26,10 @@ export async function obtenerEntregasCancelacionesDia(sede) {
   })
   return data
 }
+
+
+// Desempeño de repartidores en un período: pedidos entregados y tiempo promedio (HU-10.6).
+export async function obtenerDesempenoRepartidores(desde, hasta) {
+  const { data } = await api.get("/reportes/desempeno-repartidores/", { params: { desde, hasta } })
+  return data
+}
