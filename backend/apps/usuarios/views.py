@@ -1,5 +1,5 @@
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.db.models import Prefetch, Q
+from django.db.models import Prefetch, Q, Count
 from django.shortcuts import get_object_or_404
 from django.contrib.auth import get_user_model
 from rest_framework.views import APIView
@@ -33,6 +33,7 @@ from .serializers import (
     ActivarCuentaSerializer,
     DesactivarCuentaSerializer,
     RegistroRapidoClienteSerializer,
+    ClienteAdminSerializer,
 )
 from .services import (
     registrar_cliente,
@@ -449,3 +450,34 @@ class ModuloRepartidorView(APIView):
 
     def get(self, request):
         return Response({"modulo": "pedidos asignados"})
+
+
+
+class ClienteBusquedaAdminView(APIView):
+    """El admin busca clientes por nombre, correo o teléfono (HU-10.8).
+
+    Los clientes no pertenecen a un negocio: solo se buscan entre los que ya le
+    hicieron pedidos a este negocio. Incluye cuentas desactivadas (se muestra su
+    estado). La búsqueda es parcial y sin distinguir mayúsculas.
+    """
+
+    permission_classes = [EsAdmin]
+    LIMITE_RESULTADOS = 20
+
+    def get(self, request):
+        negocio = exigir_negocio(request.user)
+        busqueda = request.query_params.get("q", "").strip()
+
+        clientes = User.objects.filter(rol=Rol.CLIENTE, pedidos__sede__negocio=negocio)
+        for termino in busqueda.split():
+            clientes = clientes.filter(
+                Q(nombre__icontains=termino)
+                | Q(apellido__icontains=termino)
+                | Q(email__icontains=termino)
+                | Q(telefono__icontains=termino)
+            )
+        clientes = (
+            clientes.annotate(total_pedidos=Count("pedidos", distinct=True))
+            .order_by("nombre", "apellido")[: self.LIMITE_RESULTADOS]
+        )
+        return Response(ClienteAdminSerializer(clientes, many=True).data)

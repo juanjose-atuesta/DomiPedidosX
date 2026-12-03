@@ -39,3 +39,10 @@ export async function registrarClienteRapido(datos) {
   const { data } = await api.post("/usuarios/clientes/", datos)
   return data
 }
+
+
+// Búsqueda de clientes por nombre, correo o teléfono para el administrador (HU-10.8).
+export async function buscarClientesAdmin(q) {
+  const { data } = await api.get("/usuarios/clientes/buscar/", { params: { q: q.trim() } })
+  return data
+}
