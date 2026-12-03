@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useLocation, useNavigate, useParams } from "react-router-dom"
 import ClienteLayout from "../../layouts/ClienteLayout"
 import Boton from "../../components/Boton"
@@ -17,6 +17,7 @@ import {
 import { verificarCobertura } from "../../api/cobertura"
 import { CENTRO_MAPA } from "../../data/cobertura"
 import { mensajeDeError } from "../../utils/errores"
+import { buscarDireccion, direccionDePunto } from "../../utils/geocodificacion"
 
 const DECIMALES_COORDENADA = 6
 
@@ -33,12 +34,30 @@ function Formulario({ id, existente, volverA }) {
   const [principal, setPrincipal] = useState(existente?.es_principal ?? false)
   const [fueraDeCobertura, setFueraDeCobertura] = useState(false)
   const [verificando, setVerificando] = useState(false)
+  const [buscando, setBuscando] = useState(false)
+  const [avisoBusqueda, setAvisoBusqueda] = useState("")
+  const textoBuscado = useRef(existente?.direccion_texto ?? "")
+  const consultaActual = useRef(0)
   const [errorUbicacion, setErrorUbicacion] = useState("")
   const [error, setError] = useState("")
   const [guardando, setGuardando] = useState(false)
 
+    // Al mover el punto en el mapa, rellena la dirección con la calle más cercana.
+  const completarDesdePunto = async (punto) => {
+    const consulta = ++consultaActual.current
+    try {
+      const texto = await direccionDePunto(punto)
+      if (texto && consulta === consultaActual.current) {
+        textoBuscado.current = texto
+        setDireccionTexto(texto)
+      }
+    } catch {
+      // Si el servicio de direcciones falla, se conserva lo que ya estaba escrito.
+    }
+  }
+
   // Solo se aceptan puntos a los que llega al menos una sede (zonas del backend).
-  const seleccionar = async (nuevaPosicion) => {
+  const seleccionar = async (nuevaPosicion, completarDireccion = true) => {
     setVerificando(true)
     try {
       const { cubierta } = await verificarCobertura(nuevaPosicion)
@@ -49,12 +68,43 @@ function Formulario({ id, existente, volverA }) {
       setPosicion(nuevaPosicion)
       setElegida(true)
       setError("")
+      setAvisoBusqueda("")
+      if (completarDireccion) completarDesdePunto(nuevaPosicion)
       return true
     } catch (err) {
       setError(mensajeDeError(err, "No pudimos verificar la cobertura de ese punto."))
       return false
     } finally {
       setVerificando(false)
+    }
+  }
+
+  // Al terminar de escribir la dirección, mueve el punto del mapa hasta ella.
+  const buscarEnMapa = async () => {
+    const texto = direccionTexto.trim()
+    if (texto.length < 5 || texto === textoBuscado.current) return
+    textoBuscado.current = texto
+    consultaActual.current += 1
+    setBuscando(true)
+    setAvisoBusqueda("")
+    try {
+      const resultado = await buscarDireccion(texto, posicion, { permitirAproximada: !elegida })
+      if (!resultado) {
+        setAvisoBusqueda(
+          elegida
+            ? "No encontramos esa dirección exacta; dejamos el punto que marcaste. Puedes moverlo tocando el mapa."
+            : "No encontramos esa dirección en el mapa. Toca el mapa para marcar el punto.",
+        )
+        return
+      }
+      const movido = await seleccionar(resultado.posicion, false)
+      if (movido && resultado.aproximada) {
+        setAvisoBusqueda("Ubicamos la calle, pero no el número exacto. Mueve el punto tocando el mapa.")
+      }
+    } catch {
+      setAvisoBusqueda("No pudimos buscar la dirección. Toca el mapa para marcar el punto.")
+    } finally {
+      setBuscando(false)
     }
   }
 
@@ -147,9 +197,11 @@ function Formulario({ id, existente, volverA }) {
             <p className="text-base font-semibold text-black">
               {verificando
                 ? "Verificando cobertura…"
-                : elegida
-                  ? "Punto de entrega marcado"
-                  : "Toca el mapa para marcar el punto"}
+                : buscando
+                  ? "Buscando dirección…"
+                  : elegida
+                    ? "Punto de entrega marcado"
+                    : "Toca el mapa para marcar el punto"}
             </p>
             {elegida && (
               <p className="text-sm text-black">
@@ -172,8 +224,17 @@ function Formulario({ id, existente, volverA }) {
           placeholder="Calle 5 # 38 - 20"
           value={direccionTexto}
           onChange={(e) => setDireccionTexto(e.target.value)}
+          onBlur={buscarEnMapa}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault()
+              buscarEnMapa()
+            }
+          }}
           required
         />
+        {avisoBusqueda && <MensajeAlerta tipo="info">{avisoBusqueda}</MensajeAlerta>}
+
         <CampoTexto
           etiqueta="Complemento e indicaciones"
           placeholder="apto, torre, casa"
