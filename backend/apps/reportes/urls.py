@@ -1,6 +1,6 @@
 from django.urls import path
 
-from .views import OcupacionCocinaView, VentasProductoCategoriaView, VentasSedeZonaView, EntregasCancelacionesDiaView
+from .views import OcupacionCocinaView, VentasProductoCategoriaView, VentasSedeZonaView, EntregasCancelacionesDiaView, DesempenoRepartidoresView
 
 urlpatterns = [
     path("ventas-sede-zona/", VentasSedeZonaView.as_view(), name="reporte_ventas_sede_zona"),
@@ -14,5 +14,10 @@ urlpatterns = [
         "entregas-cancelaciones-dia/",
         EntregasCancelacionesDiaView.as_view(),
         name="reporte_entregas_cancelaciones_dia",
+    ),
+    path(
+        "desempeno-repartidores/",
+        DesempenoRepartidoresView.as_view(),
+        name="reporte_desempeno_repartidores",
     ),
 ]
