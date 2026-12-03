@@ -17,3 +17,12 @@ export async function obtenerVentasProductoCategoria(desde, hasta) {
   const { data } = await api.get("/reportes/ventas-producto-categoria/", { params: { desde, hasta } })
   return data
 }
+
+// Tiempo promedio de entrega y cancelaciones de los pedidos de hoy (HU-10.2).
+// `sede` es opcional: sin ella se suman todas las sedes del negocio.
+export async function obtenerEntregasCancelacionesDia(sede) {
+  const { data } = await api.get("/reportes/entregas-cancelaciones-dia/", {
+    params: sede ? { sede } : {},
+  })
+  return data
+}

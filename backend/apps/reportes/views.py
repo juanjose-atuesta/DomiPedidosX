@@ -1,10 +1,13 @@
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from rest_framework.exceptions import ValidationError
+from apps.sedes.models import Sede
+
 from apps.core.permissions import EsAdmin, exigir_negocio
 
-from .serializers import PeriodoSerializer
-from .services import ocupacion_cocina_sedes, ventas_por_producto_y_categoria, ventas_por_sede_y_zona
+from .serializers import PeriodoSerializer, SedeOpcionalSerializer
+from .services import ocupacion_cocina_sedes, ventas_por_producto_y_categoria, ventas_por_sede_y_zona, entregas_y_cancelaciones_del_dia
 
 
 class VentasSedeZonaView(APIView):
@@ -39,4 +42,17 @@ class VentasProductoCategoriaView(APIView):
         periodo.is_valid(raise_exception=True)
         reporte = ventas_por_producto_y_categoria(negocio, **periodo.validated_data)
         return Response(reporte)
-    
+
+class EntregasCancelacionesDiaView(APIView):
+    """El admin ve el tiempo promedio de entrega y las cancelaciones del día (HU-10.2)."""
+
+    permission_classes = [EsAdmin]
+
+    def get(self, request):
+        negocio = exigir_negocio(request.user)
+        filtro = SedeOpcionalSerializer(data=request.query_params)
+        filtro.is_valid(raise_exception=True)
+        sede_id = filtro.validated_data.get("sede")
+        if sede_id and not Sede.objects.filter(negocio=negocio, id=sede_id).exists():
+            raise ValidationError({"sede": "La sede no pertenece a tu negocio."})
+        return Response(entregas_y_cancelaciones_del_dia(negocio, sede_id=sede_id))
