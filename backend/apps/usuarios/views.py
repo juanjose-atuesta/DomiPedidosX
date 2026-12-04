@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db.models import Prefetch, Q, Count
 from django.shortcuts import get_object_or_404
@@ -50,6 +51,7 @@ from .services import (
     enviar_enlace_activacion,
     obtener_token_activacion,
     registrar_cliente_rapido,
+    construir_enlace_activacion,
 )
 
 User = get_user_model()
@@ -139,16 +141,16 @@ class RegistroPersonalView(APIView):
             return Response(
                 {"sedes_ids": str(exc)}, status=status.HTTP_400_BAD_REQUEST
             )
-        return Response(
-            {
-                "mensaje": (
-                    "Usuario de personal registrado. Le enviamos un enlace "
-                    "a su correo para que defina su contraseña (vence en 24 horas)."
-                ),
-                "usuario": PersonalSerializer(usuario).data,
-            },
-            status=status.HTTP_201_CREATED,
-        )
+        respuesta = {
+            "mensaje": (
+                "Usuario de personal registrado. Le enviamos un enlace "
+                "a su correo para que defina su contraseña (vence en 24 horas)."
+            ),
+            "usuario": PersonalSerializer(usuario).data,
+        }
+        if settings.MOSTRAR_ENLACE_ACTIVACION:
+            respuesta["enlace_activacion"] = usuario.enlace_activacion
+        return Response(respuesta, status=status.HTTP_201_CREATED)
 
 
 class ActivarCuentaView(APIView):
@@ -205,9 +207,11 @@ class ReenviarActivacionView(APIView):
                 {"detail": "Esta cuenta ya está activada o está desactivada."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        enviar_enlace_activacion(usuario)
-        return Response({"mensaje": "Enlace de activación reenviado."})
-
+        token = enviar_enlace_activacion(usuario)
+        respuesta = {"mensaje": "Enlace de activación reenviado."}
+        if settings.MOSTRAR_ENLACE_ACTIVACION:
+            respuesta["enlace_activacion"] = construir_enlace_activacion(token)
+        return Response(respuesta)
 
 class DesactivarMiCuentaView(APIView):
     """El cliente desactiva su propia cuenta (HU-1.10)."""

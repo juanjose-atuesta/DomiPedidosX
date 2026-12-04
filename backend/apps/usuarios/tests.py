@@ -1331,6 +1331,43 @@ class ActivacionPersonalTests(APITestCase):
         self.assertEqual(self._activar(nuevo).status_code, status.HTTP_200_OK)
 
 
+    def _reenviar(self):
+        usuario = User.objects.get(email="cocinero@example.com")
+        return self.client.post(
+            reverse("reenviar-activacion", args=[usuario.pk]), **self._auth(self.admin)
+        )
+
+    @override_settings(MOSTRAR_ENLACE_ACTIVACION=True)
+    def test_con_el_interruptor_activo_crear_personal_devuelve_el_enlace(self):
+        respuesta = self._crear_personal()
+
+        enlace = respuesta.data["enlace_activacion"]
+        self.assertEqual(
+            enlace, f"http://localhost:5173/activar-cuenta/{self._token_del_correo()}"
+        )
+        self.assertEqual(self._activar(enlace.rsplit("/", 1)[1]).status_code, status.HTTP_200_OK)
+
+    @override_settings(MOSTRAR_ENLACE_ACTIVACION=True)
+    def test_con_el_interruptor_activo_reenviar_devuelve_el_enlace_nuevo(self):
+        self._crear_personal()
+        viejo = self._token_del_correo()
+
+        respuesta = self._reenviar()
+
+        enlace = respuesta.data["enlace_activacion"]
+        nuevo = enlace.rsplit("/", 1)[1]
+        self.assertEqual(nuevo, self._token_del_correo())
+        self.assertEqual(self._activar(viejo).status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(self._activar(nuevo).status_code, status.HTTP_200_OK)
+
+    @override_settings(MOSTRAR_ENLACE_ACTIVACION=False)
+    def test_con_el_interruptor_apagado_no_se_devuelve_el_enlace(self):
+        creada = self._crear_personal()
+        reenviada = self._reenviar()
+
+        self.assertNotIn("enlace_activacion", creada.data)
+        self.assertNotIn("enlace_activacion", reenviada.data)
+
 class DesactivarCuentaClienteTests(APITestCase):
     """HU-1.10: el cliente desactiva su cuenta sin perder su historial."""
 
