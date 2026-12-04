@@ -31,6 +31,7 @@ INSTALLED_APPS = [
     # Terceros
     "rest_framework",
     "rest_framework_simplejwt",
+    "drf_spectacular",
     "corsheaders",
     # Apps del proyecto
     "apps.core",
@@ -58,6 +59,21 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": (
         "rest_framework.permissions.IsAuthenticated",
     ),
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
+}
+
+
+# --- Documentación de la API (Swagger / OpenAPI) -------------------------------
+SPECTACULAR_SETTINGS = {
+    "TITLE": "DomiPedidosX API",
+    "DESCRIPTION": (
+        "API REST de DomiPedidosX: gestión de pedidos y domicilios para restaurantes. "
+        "Para probar los endpoints protegidos: inicia sesión en POST /api/auth/login/, "
+        "copia el token `access` y pulsa «Authorize» (el valor es solo el token)."
+    ),
+    "VERSION": "1.0.0",
+    "SERVE_INCLUDE_SCHEMA": False,
+    "REDOC_DIST": "https://cdn.jsdelivr.net/npm/redoc@2.1.5",
 }
 
 # --- JWT ---------------------------------------------------------------------
