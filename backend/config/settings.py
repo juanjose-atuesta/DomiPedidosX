@@ -171,11 +171,13 @@ if _EMAIL_HOST:
     MAILERS = {
         "default": {
             "BACKEND": "django.core.mail.backends.smtp.EmailBackend",
-            "HOST": _EMAIL_HOST,
-            "PORT": env.int("EMAIL_PORT", default=2525),
-            "USER": env("EMAIL_HOST_USER", default=""),
-            "PASSWORD": env("EMAIL_HOST_PASSWORD", default=""),
-            "USE_TLS": env.bool("EMAIL_USE_TLS", default=True),
+            "OPTIONS": {
+                "host": _EMAIL_HOST,
+                "port": env.int("EMAIL_PORT", default=2525),
+                "username": env("EMAIL_HOST_USER", default=""),
+                "password": env("EMAIL_HOST_PASSWORD", default=""),
+                "use_tls": env.bool("EMAIL_USE_TLS", default=True),
+            },
         }
     }
 else:
@@ -184,7 +186,6 @@ else:
             "BACKEND": "django.core.mail.backends.console.EmailBackend",
         }
     }
-
 # --- CORS --------------------------------------------------------------------
 CORS_ALLOWED_ORIGINS = env.list("CORS_ALLOWED_ORIGINS", default=[])
 # --- CORS y CSRF -------------------------------------------------------------
