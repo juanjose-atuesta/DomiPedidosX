@@ -1,5 +1,5 @@
 from django.test import override_settings
-from django.urls import path
+from django.urls import path, reverse
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.test import APIRequestFactory, APITestCase
@@ -175,3 +175,20 @@ class PermisosPorRolTests(APITestCase):
             self._get("/test/cliente/", token).status_code,
             status.HTTP_403_FORBIDDEN,
         )
+
+class DocumentacionApiTests(APITestCase):
+    """La documentación Swagger de la API está publicada y describe los endpoints."""
+
+    def test_el_esquema_openapi_incluye_los_endpoints_y_la_seguridad_jwt(self):
+        respuesta = self.client.get(reverse("schema"), {"format": "json"})
+
+        self.assertEqual(respuesta.status_code, status.HTTP_200_OK)
+        esquema = respuesta.json()
+        self.assertIn("/api/pedidos/", esquema["paths"])
+        self.assertIn("jwtAuth", esquema["components"]["securitySchemes"])
+
+    def test_swagger_ui_y_redoc_cargan_sin_iniciar_sesion(self):
+        for nombre in ("swagger-ui", "redoc"):
+            with self.subTest(pagina=nombre):
+                respuesta = self.client.get(reverse(nombre))
+                self.assertEqual(respuesta.status_code, status.HTTP_200_OK)
