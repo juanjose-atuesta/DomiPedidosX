@@ -56,9 +56,7 @@ REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": (
         "rest_framework_simplejwt.authentication.JWTAuthentication",
     ),
-    "DEFAULT_PERMISSION_CLASSES": (
-        "rest_framework.permissions.IsAuthenticated",
-    ),
+    "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticated",),
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
 }
 
@@ -78,7 +76,7 @@ SPECTACULAR_SETTINGS = {
 
 # --- JWT ---------------------------------------------------------------------
 SIMPLE_JWT = {
-    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=60), # Criterio: dura 60 min
+    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=60),  # Criterio: dura 60 min
     "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
     "AUTH_HEADER_TYPES": ("Bearer",),
     "USER_ID_FIELD": "id",
@@ -87,6 +85,7 @@ SIMPLE_JWT = {
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -120,6 +119,11 @@ DATABASES = {
     "default": env.db("DATABASE_URL", default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}")
 }
 
+if DATABASES["default"]["ENGINE"] == "django.db.backends.postgresql":
+    DATABASES["default"].setdefault("OPTIONS", {})
+    DATABASES["default"]["OPTIONS"]["sslmode"] = "require"
+    DATABASES["default"]["CONN_MAX_AGE"] = 600
+
 # --- Validación de contraseñas -----------------------------------------------
 AUTH_PASSWORD_VALIDATORS = [
     {
@@ -137,8 +141,9 @@ USE_I18N = True
 USE_TZ = True
 
 # --- Archivos estáticos ------------------------------------------------------
-STATIC_URL = "static/"
 
+STATIC_URL = "static/"
+STATIC_ROOT = BASE_DIR / "staticfiles"
 # --- Recuperación de contraseña ----------------------------------------------
 # Vida del token de recuperación, en segundos (30 minutos).
 PASSWORD_RESET_TIMEOUT = 1800
@@ -157,7 +162,9 @@ ACTIVACION_CUENTA_HORAS = 24
 MOSTRAR_ENLACE_ACTIVACION = env.bool("MOSTRAR_ENLACE_ACTIVACION", default=False)
 
 # --- Correo ------------------------------------------------------------------
-DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="DomiPedidosX <no-responder@domipedidosx.local>")
+DEFAULT_FROM_EMAIL = env(
+    "DEFAULT_FROM_EMAIL", default="DomiPedidosX <no-responder@domipedidosx.local>"
+)
 MAILERS = {
     "default": {
         "BACKEND": "django.core.mail.backends.console.EmailBackend",
@@ -166,3 +173,6 @@ MAILERS = {
 
 # --- CORS --------------------------------------------------------------------
 CORS_ALLOWED_ORIGINS = env.list("CORS_ALLOWED_ORIGINS", default=[])
+# --- CORS y CSRF -------------------------------------------------------------
+CORS_ALLOWED_ORIGINS = env.list("CORS_ALLOWED_ORIGINS", default=[])
+CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])
