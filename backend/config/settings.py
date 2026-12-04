@@ -165,11 +165,25 @@ MOSTRAR_ENLACE_ACTIVACION = env.bool("MOSTRAR_ENLACE_ACTIVACION", default=False)
 DEFAULT_FROM_EMAIL = env(
     "DEFAULT_FROM_EMAIL", default="DomiPedidosX <no-responder@domipedidosx.local>"
 )
-MAILERS = {
-    "default": {
-        "BACKEND": "django.core.mail.backends.console.EmailBackend",
-    },
-}
+EMAIL_HOST = env("EMAIL_HOST", default="")
+
+if EMAIL_HOST:
+    MAILERS = {
+        "default": {
+            "BACKEND": "django.core.mail.backends.smtp.EmailBackend",
+            "HOST": EMAIL_HOST,
+            "PORT": env.int("EMAIL_PORT", default=2525),
+            "USER": env("EMAIL_HOST_USER", default=""),
+            "PASSWORD": env("EMAIL_HOST_PASSWORD", default=""),
+            "USE_TLS": env.bool("EMAIL_USE_TLS", default=True),
+        }
+    }
+else:
+    MAILERS = {
+        "default": {
+            "BACKEND": "django.core.mail.backends.console.EmailBackend",
+        }
+    }
 
 # --- CORS --------------------------------------------------------------------
 CORS_ALLOWED_ORIGINS = env.list("CORS_ALLOWED_ORIGINS", default=[])
