@@ -4,6 +4,7 @@ import AdminLayout from "../../layouts/AdminLayout"
 import Boton from "../../components/Boton"
 import CampoSelect from "../../components/CampoSelect"
 import MensajeAlerta from "../../components/MensajeAlerta"
+import EnlaceActivacion from "../../components/EnlaceActivacion"
 import ModalConfirmacion from "../../components/ModalConfirmacion"
 import { useAuth } from "../../context/auth-context"
 import {
@@ -30,6 +31,7 @@ export default function Usuarios() {
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState("")
   const [mensaje, setMensaje] = useState(location.state?.mensaje ?? "")
+  const [enlaceActivacion, setEnlaceActivacion] = useState(location.state?.enlaceActivacion ?? "")
   const [modal, setModal] = useState(null)
   const [nuevoRol, setNuevoRol] = useState("")
   const [procesando, setProcesando] = useState(false)
@@ -100,9 +102,11 @@ export default function Usuarios() {
     setProcesando(true)
     setError("")
     setMensaje("")
+    setEnlaceActivacion("")
     try {
-      await reenviarActivacion(usuario.id)
+      const respuesta = await reenviarActivacion(usuario.id)
       setMensaje(`Enviamos un enlace de activación nuevo a ${usuario.email}.`)
+      setEnlaceActivacion(respuesta.enlace_activacion ?? "")
     } catch (err) {
       setError(mensajeDeError(err, "No se pudo reenviar el enlace."))
     } finally {
@@ -141,7 +145,8 @@ export default function Usuarios() {
         </Boton>
       }
     >
-      {mensaje && <MensajeAlerta tipo="exito">{mensaje}</MensajeAlerta>}
+      {mensaje && <MensajeAlerta tipo="exito">{mensaje}</MensajeAlerta>}     
+      {enlaceActivacion && <EnlaceActivacion enlace={enlaceActivacion} />}
       {error && <MensajeAlerta tipo="error">{error}</MensajeAlerta>}
 
       {cargando ? (

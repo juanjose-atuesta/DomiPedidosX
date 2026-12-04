@@ -121,7 +121,8 @@ def crear_usuario_personal(
         if rol == Rol.REPARTIDOR:
             PerfilRepartidor.objects.create(usuario=usuario, disponible=True)
 
-        enviar_enlace_activacion(usuario)
+        token = enviar_enlace_activacion(usuario)
+        usuario.enlace_activacion = construir_enlace_activacion(token)
         return usuario
 
 
@@ -135,6 +136,9 @@ def _hash_token(token: str) -> str:
 def activacion_pendiente(usuario) -> bool:
     """El personal que aún no ha definido su contraseña."""
     return usuario.rol != Rol.CLIENTE and not usuario.has_usable_password()
+
+def construir_enlace_activacion(token: str) -> str:
+    return f"{settings.FRONTEND_URL}/activar-cuenta/{token}"
 
 
 def enviar_enlace_activacion(usuario) -> str:
@@ -155,7 +159,7 @@ def enviar_enlace_activacion(usuario) -> str:
             + timedelta(hours=settings.ACTIVACION_CUENTA_HORAS),
         )
 
-    enlace = f"{settings.FRONTEND_URL}/activar-cuenta/{token}"
+    enlace = construir_enlace_activacion(token)
     negocio = usuario.negocio.nombre if usuario.negocio_id else "DomiPedidosX"
     mensaje = (
         f"Hola {usuario.nombre},\n\n"

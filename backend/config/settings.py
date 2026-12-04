@@ -136,6 +136,10 @@ LOGIN_BLOQUEO_MINUTOS = 15
 # Vigencia del enlace de activación del personal nuevo (HU-1.4).
 ACTIVACION_CUENTA_HORAS = 24
 
+# Solo desarrollo o demo: la API devuelve el enlace de activación para mostrarlo en
+# pantalla. Quien lo ve puede activar esa cuenta, así que en producción va apagado.
+MOSTRAR_ENLACE_ACTIVACION = env.bool("MOSTRAR_ENLACE_ACTIVACION", default=False)
+
 # --- Correo ------------------------------------------------------------------
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="DomiPedidosX <no-responder@domipedidosx.local>")
 MAILERS = {

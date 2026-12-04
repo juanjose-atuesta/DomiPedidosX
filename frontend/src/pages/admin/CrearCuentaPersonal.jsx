@@ -80,7 +80,7 @@ export default function CrearCuentaPersonal() {
     setEnviando(true)
 
     try {
-      await crearPersonal({
+      const respuesta = await crearPersonal({
         nombre: formulario.nombre.trim(),
         apellido: formulario.apellido.trim(),
         telefono: formulario.telefono.trim(),
@@ -93,8 +93,10 @@ export default function CrearCuentaPersonal() {
         state: {
           mensaje:
             "Cuenta creada. Enviamos al correo del empleado un enlace para que defina su contraseña (vence en 24 horas).",
+          enlaceActivacion: respuesta.enlace_activacion ?? "",
         },
       })
+      
     } catch (err) {
       setError(
         mensajeDeError(err, "No se pudo crear la cuenta de personal."),
