@@ -86,11 +86,7 @@ def _resolver_opcion(valor):
         return valor
 
     if isinstance(valor, dict):
-        valor = (
-            valor.get("opcion")
-            or valor.get("opcion_id")
-            or valor.get("id")
-        )
+        valor = valor.get("opcion") or valor.get("opcion_id") or valor.get("id")
 
     try:
         return OpcionProducto.objects.select_related("grupo").get(pk=valor)
@@ -118,9 +114,7 @@ def _expandir_producto(
 
     if producto.pk not in cache:
         cache[producto.pk] = list(
-            ProductoCombo.objects.filter(combo=producto).select_related(
-                "producto"
-            )
+            ProductoCombo.objects.filter(combo=producto).select_related("producto")
         )
 
     siguiente_ruta = ruta | {producto.pk}
@@ -150,13 +144,9 @@ def _normalizar_detalles(detalles):
         producto = _resolver_producto(producto)
 
         if not producto.disponible:
-            raise ValueError(
-                f"El producto {producto.nombre} no esta disponible."
-            )
+            raise ValueError(f"El producto {producto.nombre} no esta disponible.")
 
-        cantidad = _entero_positivo(
-            item.get("cantidad"), "cantidad del producto"
-        )
+        cantidad = _entero_positivo(item.get("cantidad"), "cantidad del producto")
         notas_producto = item.get("notas_producto") or ""
 
         opciones_ingresadas = item.get("opciones") or []
@@ -172,9 +162,7 @@ def _normalizar_detalles(detalles):
                     f"{producto.nombre}."
                 )
             if not opcion.activa:
-                raise ValueError(
-                    f"La opcion {opcion.nombre} no esta activa."
-                )
+                raise ValueError(f"La opcion {opcion.nombre} no esta activa.")
             opciones.append(opcion)
 
         normalizados.append(
@@ -212,8 +200,7 @@ def _validar_venta_en_sede(sede, detalles):
     for detalle in detalles:
         if detalle["producto"].pk not in vendibles:
             raise ValueError(
-                f"El producto {detalle['producto'].nombre} no se vende en "
-                "esta sede."
+                f"El producto {detalle['producto'].nombre} no se vende en esta sede."
             )
 
 
@@ -323,7 +310,12 @@ def opciones_busqueda_pedidos(usuario):
             {"id": str(s.pk), "nombre": s.nombre, "activa": s.activa} for s in sedes
         ],
         "zonas": [
-            {"id": str(z.pk), "nombre": z.nombre, "sede_id": str(z.sede_id), "activa": z.activa}
+            {
+                "id": str(z.pk),
+                "nombre": z.nombre,
+                "sede_id": str(z.sede_id),
+                "activa": z.activa,
+            }
             for z in zonas
         ],
         "repartidores": [
@@ -337,7 +329,7 @@ def cambiar_estado_pedido(pedido_id, *, estado, usuario, comentario=""):
     """Avanza el estado de un pedido y lo registra en el historial."""
     with transaction.atomic():
         pedido = (
-            Pedido.objects.select_for_update()
+            Pedido.objects.select_for_update(of=("self",))
             .select_related("sede__negocio", "repartidor")
             .get(pk=pedido_id)
         )
@@ -361,7 +353,11 @@ def cambiar_estado_pedido(pedido_id, *, estado, usuario, comentario=""):
             pedido.ubicacion_repartidor_lat = None
             pedido.ubicacion_repartidor_lng = None
             pedido.ubicacion_actualizada_en = None
-            campos += ["ubicacion_repartidor_lat", "ubicacion_repartidor_lng", "ubicacion_actualizada_en"]
+            campos += [
+                "ubicacion_repartidor_lat",
+                "ubicacion_repartidor_lng",
+                "ubicacion_actualizada_en",
+            ]
 
         pedido.save(update_fields=campos)
         HistorialEstado.objects.create(
@@ -622,9 +618,7 @@ def crear_pedido(
             raise ValueError("El metodo de pago no es valido.")
 
         if tipo == TipoPedido.DOMICILIO and (
-            not direccion_entrega
-            or entrega_lat is None
-            or entrega_lng is None
+            not direccion_entrega or entrega_lat is None or entrega_lng is None
         ):
             raise ValueError(
                 "Los pedidos a domicilio requieren direccion_entrega, "
@@ -744,7 +738,7 @@ def cancelar_pedido(pedido_id, *, usuario, motivo="", por_sede=False):
 
     with transaction.atomic():
         pedido = (
-            Pedido.objects.select_for_update()
+            Pedido.objects.select_for_update(of=("self",))
             .select_related("sede__negocio")
             .get(pk=pedido_id)
         )
@@ -806,7 +800,7 @@ def descontar_stock_pedido(pedido):
 
         inventarios = {
             inventario.producto_id: inventario
-            for inventario in InventarioSede.objects.select_for_update()
+            for inventario in InventarioSede.objects.select_for_update(of=("self",))
             .select_related("producto")
             .filter(
                 sede_id=pedido.sede_id,
@@ -848,14 +842,22 @@ def descontar_stock_pedido(pedido):
 
         return pedido
 
+
 def registrar_ubicacion_repartidor(pedido_id, *, usuario, latitud, longitud):
     pedido = Pedido.objects.get(pk=pedido_id, repartidor=usuario)
     if pedido.estado != EstadoPedido.EN_CAMINO:
-        raise ValueError("Solo se comparte la ubicación mientras el pedido está en camino.")
+        raise ValueError(
+            "Solo se comparte la ubicación mientras el pedido está en camino."
+        )
     pedido.ubicacion_repartidor_lat = latitud
     pedido.ubicacion_repartidor_lng = longitud
     pedido.ubicacion_actualizada_en = timezone.now()
-    pedido.save(update_fields=[
-        "ubicacion_repartidor_lat", "ubicacion_repartidor_lng", "ubicacion_actualizada_en",
-    ])
+    pedido.save(
+        update_fields=[
+            "ubicacion_repartidor_lat",
+            "ubicacion_repartidor_lng",
+            "ubicacion_actualizada_en",
+        ]
+    )
     return pedido
+

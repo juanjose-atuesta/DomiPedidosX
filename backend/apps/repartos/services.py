@@ -117,7 +117,7 @@ def asignar_repartidor(pedido_id, repartidor_id, *, asignado_por):
     """
     with transaction.atomic():
         pedido = (
-            Pedido.objects.select_for_update()
+            Pedido.objects.select_for_update(of=("self",))
             .select_related("sede", "repartidor")
             .get(pk=pedido_id)
         )
@@ -172,7 +172,7 @@ def asignar_pendientes(sede):
     if not sede.asignacion_automatica_repartidor:
         return
     pendientes = (
-        Pedido.objects.select_for_update()
+        Pedido.objects.select_for_update(of=("self",))
         .select_related("sede__negocio")
         .filter(
             sede=sede,
