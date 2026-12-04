@@ -165,13 +165,13 @@ MOSTRAR_ENLACE_ACTIVACION = env.bool("MOSTRAR_ENLACE_ACTIVACION", default=False)
 DEFAULT_FROM_EMAIL = env(
     "DEFAULT_FROM_EMAIL", default="DomiPedidosX <no-responder@domipedidosx.local>"
 )
-EMAIL_HOST = env("EMAIL_HOST", default="")
+_EMAIL_HOST = env("EMAIL_HOST", default="")
 
-if EMAIL_HOST:
+if _EMAIL_HOST:
     MAILERS = {
         "default": {
             "BACKEND": "django.core.mail.backends.smtp.EmailBackend",
-            "HOST": EMAIL_HOST,
+            "HOST": _EMAIL_HOST,
             "PORT": env.int("EMAIL_PORT", default=2525),
             "USER": env("EMAIL_HOST_USER", default=""),
             "PASSWORD": env("EMAIL_HOST_PASSWORD", default=""),
